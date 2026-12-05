@@ -1,0 +1,16 @@
+# 每行一个词；用于纠正人名、产品名、缩写
+Claude
+Claude Code
+DeepSeek
+Gemini
+Obsidian
+Ollama
+MLX
+Whisper
+Qwen
+NotebookLM
+Cursor
+GitHub
+Agent
+Skill
+MCP

@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+models/
+samples/
+out/
+state/
+*.wav
+*.m4a
+*.mp3
+*.silk
+config.json

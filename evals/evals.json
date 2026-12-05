@@ -1,0 +1,23 @@
+{
+  "skill_name": "voice-to-text",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "把 samples/s1.wav 转成文字，顺手把里面的口头禅去一下。",
+      "expected_output": "输出一段干净的中文文字，去掉「嗯/那个/就是」等填充词，保留原意和数字。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我有一段 5 分钟的项目介绍录音 samples/user/proj_req_5m.wav，帮我整理成能直接发出去的文章。",
+      "expected_output": "输出结构化成文：有分段、有小标题或列表，去掉口头禅，专有名词正确，不添加原文没有的内容。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "这两段录音用 qwen 和 whisper 哪个识别更准？给我看一下对比。",
+      "expected_output": "调用 A/B 模式，生成对比报告，说明 Qwen 中文有标点且准确率更高、Whisper 更快但同音字错多。",
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+mlx-audio
+jieba
+qrcode
+huggingface_hub
