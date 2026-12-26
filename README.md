@@ -5,11 +5,11 @@
   </picture>
 </a>
 
-**[▶ 试听 5 秒，比较两种转写](https://ink110.github.io/ink110/#voice-to-text)**　·　[安装到 Mac](#安装)　·　[使用示例](#使用)　·　[English](#english)
+**[▶ 试听 5 秒](https://ink110.github.io/ink110/#voice-to-text)** · [安装到 Mac](#安装) · [用法](#使用) · [EN](#english)
 
 **核对数字时看原稿，发给同事时用整理稿。** Voice to Text 是一个 Claude Code Skill，也可以单独在终端运行。装好模型后，断网也能在 Mac 上把录音转成文字。
 
-## 听完这段评审，下一步要改什么？
+## 评审完，下一步改什么？
 
 <picture>
   <source media="(max-width: 640px)" srcset=".github/demo-mobile.png">
