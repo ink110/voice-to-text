@@ -1,112 +1,136 @@
-[![Voice to Text · 本地语音转写](.github/cover.png)](https://ink110.github.io/ink110/#voice-to-text)
+<a href="https://ink110.github.io/ink110/#voice-to-text">
+  <picture>
+    <source media="(max-width: 640px)" srcset=".github/hero-mobile.jpg">
+    <img src=".github/hero.jpg" width="100%" alt="Voice to Text · 一段录音，两份稿。Apple Silicon Mac 本地转写，可选 AI 润色。点击试听。">
+  </picture>
+</a>
 
-**[对照两份转写 ↗](https://ink110.github.io/ink110/#voice-to-text)**　·　[安装](#安装)　·　[用法](#使用)　·　[Ink 的全部作品](https://ink110.github.io/ink110/)
+**[▶ 试听 5 秒，比较两种转写](https://ink110.github.io/ink110/#voice-to-text)**　·　[安装到 Mac](#安装)　·　[使用示例](#使用)　·　[English](#english)
 
-# Voice to Text
+**核对数字时看原稿，发给同事时用整理稿。** Voice to Text 是一个 Claude Code Skill，也可以单独在终端运行。装好模型后，断网也能在 Mac 上把录音转成文字。
 
-在 Apple Silicon Mac 上把录音转成文字。给每个项目指定一份专名词表，也可以让 Qwen 和 Whisper 听同一段录音，再对照结果。
+## 听完这段评审，下一步要改什么？
 
-*Transcribe audio locally on Apple Silicon and compare two models with the same project vocabulary.*
+<picture>
+  <source media="(max-width: 640px)" srcset=".github/demo-mobile.png">
+  <img src=".github/demo.png" width="100%" alt="11.6 秒设计评审实测。原稿以「嗯」开头，整理稿保留一千条数据和十七条有问题，单独写出「下一步，请保留原来的输入，只让用户修改出错的行。」">
+</picture>
 
-## 一段语音，两份结果
+这段合成录音里，Qwen 在本机转写。Claude 按[这份规则](examples/review-rules.md)去掉了开头的「嗯」，把下一步单独写出来。「一千条」和「十七条」都保留了。
 
-下表来自同一段合成测试音频，词表含 `Obsidian`。两次都保留了专名，断句不同。此例只演示如何比较输出。
-
-| 模型 | 转写原文 |
-| --- | --- |
-| Qwen3-ASR | 今天讨论的是设计评审。先把笔记导入Obsidian。 |
-| Whisper | 今天讨论的是设计评审,先把笔记导入Obsidian。 |
-
-## 1.1 新增的原稿保护
-
-把两份同名录音存到同一个目录，第一份保留为 `设计评审.txt`，第二份自动存成 `设计评审-2.txt`。已有文件不会被覆盖。批量处理中某份失败，后面的录音仍会继续。
-
-**默认在本机识别。** 加上 `--refine` 才会调用 Claude CLI，可能联网。指定 `--out` 时先保存原稿，润色成功后再写同编号的 `.refined.md`。如果润色失败，原稿仍然可用。可[单独重试润色](references/pipeline.md#失败后继续)。
-
-| 输入内容 | 本地识别 | 使用 Claude 润色时 |
-| --- | --- | --- |
-| 录音文件、手写和自动词表文件 | 使用 | 不传文件 |
-| 转写文字、参考稿、整理规则 | 生成转写文字 | 传入 |
-| 本次手动传入的 `--context` 和 `--hotwords` | 使用 | 传入 |
+- **做用户访谈**　给项目准备一份人名和产品名词表。遇到听不准的词，让 Qwen 和 Whisper 分别听一遍。
+- **整理一周的录音**　两份都叫「设计评审」也能放在同一目录。第二份自动加上 `-2`，原稿和整理稿用同一编号。
+- **只想留下原话**　默认只做本地转写。指定输出目录后先存原稿，即使后续润色失败，也能打开原稿继续改。
 
 ## 安装
 
-适用于 Apple Silicon Mac，需安装 Python 3.12 和 ffmpeg。可选润色使用支持安全模式的 Claude CLI，本次实测版本为 2.1.282。
+适用于 **Apple Silicon Mac**。准备好 Git、Python 3.12 和 ffmpeg，首次下载两个模型约 4 GB。只做本地转写无需 Claude 账号。
 
 ```bash
 git clone https://github.com/ink110/voice-to-text.git
 cd voice-to-text
 ./install.sh
+./scripts/download_models.sh
 ```
 
-安装脚本完成以下操作。
+安装后，在 Claude Code 里试试这句话。
 
-1. 把引擎安装到 `~/.claude/tools/asr/`（可用 `VOICE_TO_TEXT_HOME` 覆盖）
-2. 创建 Python venv 并安装 `requirements.txt`
-3. 把本仓库软链到 `~/.claude/skills/voice-to-text`
-4. 首次安装时生成 `hotwords.txt`（不会覆盖已有词表）
+> 用 Voice to Text 把「录音」文件夹里的访谈转成文字，每段单独保存到「文稿」。只在本机转写，告诉我哪些文件没成功。
 
-## 下载模型
+<details>
+<summary>已经安装过？查看升级方式和安装位置</summary>
+
+在已有仓库目录运行 `git pull --ff-only`，再执行 `./install.sh`。已有模型无需重复下载。如果手动改过引擎脚本，请先备份。
+
+安装器会在 `~/.claude/tools/asr/` 建立引擎和 Python 虚拟环境，保留已有的 `hotwords.txt`，并把仓库链接到 `~/.claude/skills/voice-to-text`。可用 `VOICE_TO_TEXT_HOME` 自定义引擎位置。请保留仓库目录。
+
+1.1 不再根据 `vault` 自动读取知识库里的润色规则。需要自定义时请显式指定规则文件。
+
+</details>
+
+## 使用
+
+### 先用公开样音试试
+
+在仓库目录运行下面三行，下载[作品页里的合成样音](https://ink110.github.io/ink110/#voice-to-text)，看看两种模型怎么听写「Obsidian」。无需拿私人录音做测试。
 
 ```bash
-./scripts/download_models.sh          # Qwen3-ASR + Whisper，约 4GB
-./scripts/download_models.sh --firered # 额外下载 FireRedASR2，约 4.3GB
+demo=$(mktemp -d)
+curl -fsSL https://ink110.github.io/ink110/assets/review.mp3 -o "$demo/review.mp3"
+python3 scripts/to_text.py "$demo/review.mp3" --hotwords "Obsidian" --ab --out ./out
 ```
 
-默认从 `hf-mirror.com` 下载。也可将模型放在引擎目录的 `models/` 下。已有模型无需重新下载。
+打开 `out` 里的 Markdown 报告，逐句对比结果。还有一份 JSON 便于批量核对。专名和标点可能随词表、模型及录音变化。
 
-## 配置（可选）
+### 换成自己的录音
+
+把命令中的文件名换成录音路径。支持 M4A、WAV、MP3，也能从 MP4 和 MOV 中提取声音。
+
+```bash
+# 只保存本地原稿
+python3 scripts/to_text.py "设计评审.m4a" --out ./out
+
+# 同时保留原稿和整理稿，需 Claude CLI，文字可能联网处理
+VOICE_TO_TEXT_RULES=examples/review-rules.md python3 scripts/to_text.py "设计评审.m4a" --refine --out ./out
+
+# 一次处理整个录音目录，逐份列出结果
+python3 scripts/to_text.py --dir ./recordings --out ./out --json
+```
+
+某一份失败，其他录音仍会继续处理。可以[只重试润色](references/pipeline.md#失败后继续)，省去重新转写的时间。
+
+## 哪些内容会离开电脑？
+
+**本地转写**使用已下载的模型。**可选润色**通过 Claude CLI 处理文字，可能联网。涉及敏感内容时，省略 `--refine`，直接在终端运行本地转写命令。
+
+| 内容 | 启用 Claude 润色时 |
+| --- | --- |
+| 原始音频、视频和本地词表文件 | 不发送这些文件 |
+| 转写正文、整理规则、你提供的参考稿 | 发送文字，包括正文里出现的专名 |
+| 手动填写的 `--context` 和 `--hotwords` | 一并发送 |
+
+<details>
+<summary>项目词表、上下文与第二份参考稿</summary>
+
+[项目词表](engine/hotwords.example.txt)为 UTF-8 纯文本，每行一词。`--hotwords-file` 只在本次识别中替代默认手写词表，仍可叠加自动词表和 `--hotwords`。不同模型对词表的支持程度不同。
+
+```bash
+python3 scripts/to_text.py "访谈.wav" --hotwords-file "项目词表.txt" --context "项目排期" --out ./out
+python3 scripts/to_text.py "访谈.wav" --refine --alt-file "参考稿.txt" --out ./out
+```
+
+</details>
+
+<details>
+<summary>模型下载、可选配置与离线测试</summary>
+
+### 下载模型
+
+默认从 `hf-mirror.com` 下载 Qwen3-ASR 和 Whisper。可设置 `HF_ENDPOINT` 更换来源，或自行将模型放入引擎目录的 `models/`。运行 `./scripts/download_models.sh --firered` 可额外下载 FireRedASR2，约 4.3 GB。
+
+### 配置
+
+可选润色需已登录且支持安全模式的 Claude CLI，实测版本为 2.1.282。
 
 ```bash
 mkdir -p ~/.config/voice-to-text
 cp -n config.example.json ~/.config/voice-to-text/config.json
 ```
 
-默认使用内置润色规则。若需自定义，在配置的 `rules` 中填写 Markdown 文件路径，规则写在首个 `text` 围栏代码块里。也可通过 `VOICE_TO_TEXT_RULES` 指定文件。`claude` 留空时自动查找 CLI。
+默认使用内置规则。在 `rules` 中填写 Markdown 文件路径，规则写在第一个 `text` 围栏代码块中，也可以设置 `VOICE_TO_TEXT_RULES`。`claude` 留空时自动查找 CLI。
 
-**从旧版升级**　更新仓库后运行 `./install.sh` 同步引擎。若手工修改过引擎脚本，先备份。1.1 不再根据 `vault` 自动读取知识库中的润色规则，需要时请显式指定规则文件。
-
-## 使用
-
-把本项目的人名、产品名写在 UTF-8 词表里，每行一词。`--hotwords-file` 只在本次识别中替代默认手写词表，仍可叠加自动词表和 `--hotwords`。模型对词表的支持程度不同。A/B 模式也会接收语言、上下文和结果目录参数。
-
-```bash
-python3 scripts/to_text.py 音频.wav --ab --hotwords-file engine/hotwords.example.txt --out ./out
-```
-
-在 `out/` 下查看同一轮对比的 Markdown 和 JSON 报告。
-
-```bash
-# 纯转写
-python3 scripts/to_text.py 音频.wav
-
-# 转写 + 口述整理
-python3 scripts/to_text.py 音频.m4a --refine --out ./out
-
-# 词表 / 上下文
-python3 scripts/to_text.py 音频.wav --hotwords "张三,产品名" --context "项目排期"
-
-# 批量
-python3 scripts/to_text.py --dir ./recordings --out ./out --json
-
-# 多模型对比
-python3 scripts/to_text.py 音频.wav --ab
-```
-
-在 Claude Code 中可以直接说“把这两段录音转成文字，分别保存到文稿目录，只在本机处理”。如果需要用第二份文字交叉核对，请在允许使用 Claude 润色时同时加上 `--refine --alt-file "参考稿.txt"`。
-
-普通转写可加 `--json` 查看每份文件的状态、原文和实际保存路径。对比模式单独生成 Markdown 和 JSON 报告，某个模型失败时仍保留成功的转写并返回非零退出码。
-
-## 测试
-
-以下测试只用 Python 标准库，无需模型、网络或私人录音。
+### 测试
 
 ```bash
 python3 -B -m unittest discover -s scripts
 ```
 
-更多细节见[处理说明](references/pipeline.md)和[历史测试记录](references/benchmarks.md)。
+测试只使用 Python 标准库。详见[处理说明](references/pipeline.md)、[历史测试记录](references/benchmarks.md)和[版本记录](CHANGELOG.md)。
 
-## License
+</details>
 
-MIT
+## English
+
+Voice to Text transcribes recordings locally on Apple Silicon Macs. Use it in Claude Code or from the command line. [Try the audio demo](https://ink110.github.io/ink110/#voice-to-text) or [install the models](#安装). Optional Claude editing sends text for processing and keeps the original transcript in a separate file when you use `--out`.
+
+[MIT License](LICENSE) · [Ink 的全部作品](https://ink110.github.io/ink110/)
