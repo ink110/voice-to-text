@@ -1,5 +1,4 @@
 {
-  "vault": "",
   "rules": "",
-  "claude": "/usr/local/bin/claude"
+  "claude": ""
 }

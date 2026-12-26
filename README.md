@@ -17,11 +17,21 @@
 | Qwen3-ASR | 今天讨论的是设计评审。先把笔记导入Obsidian。 |
 | Whisper | 今天讨论的是设计评审,先把笔记导入Obsidian。 |
 
-**隐私边界**　语音识别在本机进行。可选的 `--refine` 会将文字、上下文和整理规则交给本机配置的 Claude CLI，可能调用远程服务。只需要本地转写时省略该选项。
+## 1.1 新增的原稿保护
+
+把两份同名录音存到同一个目录，第一份保留为 `设计评审.txt`，第二份自动存成 `设计评审-2.txt`。已有文件不会被覆盖。批量处理中某份失败，后面的录音仍会继续。
+
+**默认在本机识别。** 加上 `--refine` 才会调用 Claude CLI，可能联网。指定 `--out` 时先保存原稿，润色成功后再写同编号的 `.refined.md`。如果润色失败，原稿仍然可用。可[单独重试润色](references/pipeline.md#失败后继续)。
+
+| 输入内容 | 本地识别 | 使用 Claude 润色时 |
+| --- | --- | --- |
+| 录音文件、手写和自动词表文件 | 使用 | 不传文件 |
+| 转写文字、参考稿、整理规则 | 生成转写文字 | 传入 |
+| 本次手动传入的 `--context` 和 `--hotwords` | 使用 | 传入 |
 
 ## 安装
 
-要求：macOS Apple Silicon、Python 3.12、ffmpeg。可选润色需要 `claude` CLI。
+适用于 Apple Silicon Mac，需安装 Python 3.12 和 ffmpeg。可选润色使用支持安全模式的 Claude CLI，本次实测版本为 2.1.282。
 
 ```bash
 git clone https://github.com/ink110/voice-to-text.git
@@ -29,7 +39,7 @@ cd voice-to-text
 ./install.sh
 ```
 
-`install.sh` 会：
+安装脚本完成以下操作。
 
 1. 把引擎安装到 `~/.claude/tools/asr/`（可用 `VOICE_TO_TEXT_HOME` 覆盖）
 2. 创建 Python venv 并安装 `requirements.txt`
@@ -43,22 +53,18 @@ cd voice-to-text
 ./scripts/download_models.sh --firered # 额外下载 FireRedASR2，约 4.3GB
 ```
 
-默认走 `hf-mirror.com`；也可以手动把模型放到 `~/.claude/tools/asr/models/`。
+默认从 `hf-mirror.com` 下载。也可将模型放在引擎目录的 `models/` 下。已有模型无需重新下载。
 
 ## 配置（可选）
 
 ```bash
 mkdir -p ~/.config/voice-to-text
-cp config.example.json ~/.config/voice-to-text/config.json
+cp -n config.example.json ~/.config/voice-to-text/config.json
 ```
 
-字段：
+默认使用内置润色规则。若需自定义，在配置的 `rules` 中填写 Markdown 文件路径，规则写在首个 `text` 围栏代码块里。也可通过 `VOICE_TO_TEXT_RULES` 指定文件。`claude` 留空时自动查找 CLI。
 
-- `vault`：Obsidian 库根（用于读取「口述成文工作流」和自动词表）
-- `rules`：规则文件路径；留空则用 `<vault>/01-notes/口述成文工作流.md`
-- `claude`：Claude CLI 路径；留空自动查找
-
-没有配置也能用，只是润色会使用内置的简化规则。
+**从旧版升级**　更新仓库后运行 `./install.sh` 同步引擎。若手工修改过引擎脚本，先备份。1.1 不再根据 `vault` 自动读取知识库中的润色规则，需要时请显式指定规则文件。
 
 ## 使用
 
@@ -75,26 +81,31 @@ python3 scripts/to_text.py 音频.wav --ab --hotwords-file engine/hotwords.examp
 python3 scripts/to_text.py 音频.wav
 
 # 转写 + 口述整理
-python3 scripts/to_text.py 音频.m4a --refine
+python3 scripts/to_text.py 音频.m4a --refine --out ./out
 
 # 词表 / 上下文
 python3 scripts/to_text.py 音频.wav --hotwords "张三,产品名" --context "项目排期"
 
 # 批量
-python3 scripts/to_text.py --dir ./recordings --refine --out ./out
+python3 scripts/to_text.py --dir ./recordings --out ./out --json
 
 # 多模型对比
 python3 scripts/to_text.py 音频.wav --ab
 ```
 
-作为 Claude skill 使用时，直接说「把这段录音转成文字/整理成文章」即可触发。
+在 Claude Code 中可以直接说“把这两段录音转成文字，分别保存到文稿目录，只在本机处理”。如果需要用第二份文字交叉核对，请在允许使用 Claude 润色时同时加上 `--refine --alt-file "参考稿.txt"`。
 
-## 迭代
+普通转写可加 `--json` 查看每份文件的状态、原文和实际保存路径。对比模式单独生成 Markdown 和 JSON 报告，某个模型失败时仍保留成功的转写并返回非零退出码。
 
-- 换模型：权重放 `~/.claude/tools/asr/models/`，改 `engine/asr.py` 的 `MODEL_PATHS`
-- 词表：`~/.claude/tools/asr/hotwords.txt`；自动词表由 `engine/build_hotwords.py` 生成
-- 规则：编辑知识库的 `01-notes/口述成文工作流.md`
-- 回归：样本放 `samples/user/`，跑 `--ab`，结论更新 `references/benchmarks.md`
+## 测试
+
+以下测试只用 Python 标准库，无需模型、网络或私人录音。
+
+```bash
+python3 -B -m unittest discover -s scripts
+```
+
+更多细节见[处理说明](references/pipeline.md)和[历史测试记录](references/benchmarks.md)。
 
 ## License
 

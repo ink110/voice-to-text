@@ -1,74 +1,44 @@
 ---
 name: voice-to-text
-description: 把音频/录音转成可直接使用的文字（中文优先）。当用户说「语音转文字」「音频转文字」「转写」「听写」「把这段录音整理成文字」「口述成文」「录音转笔记」，或给出 wav/m4a/mp3/silk 文件要求转文字、比较识别效果时使用。支持本地 Qwen3-ASR（默认）、Whisper 兜底、双稿合并、按口述成文规则润色，以及多模型字错率对比。Make sure to use this skill whenever audio transcription, dictation cleanup, or ASR comparison is involved, even if the user doesn't explicitly say "ASR" or "transcribe".
-version: 1.0.0
+description: 把本地录音或视频中的语音转成文字，支持中文口述整理、项目专名词表、参考稿核对和 Qwen 与 Whisper 对比。用于录音转文字、听写稿、批量转写或比较识别效果。调试麦克风、设置实时输入法或制作带截图的讲座笔记时不使用。
+metadata:
+  version: "1.1.0"
 ---
 
-# voice-to-text · 语音转文本
+# Voice to Text · 本地录音转写
 
-把一段音频变成可直接用的文字：默认本地 Qwen3-ASR，带词表和上下文；需要时再走「口述成文」规则润色。底层引擎在 `~/.claude/tools/asr/`，这个 skill 是统一入口。
+根据用户需要交付原稿、润色稿或模型对比报告。保留用户指定的语言、数字、人名和原始时间表述。不要编造原文没有的内容。
 
-## 快速开始
+## 选择处理方式
+
+- **只要文字或要求离线**。默认用本地 Qwen。需要英文或指定模型时可加 `--model whisper --language en`。没装模型时说明缺项，不自动改用在线服务。
+- **整理口述或合并两份转写**。先确认用户允许 Claude CLI 处理转写文字，可能联网。说明还会传入整理规则及本次提供的参考稿、上下文和 `--hotwords`。已明确允许时直接使用 `--refine`。用户未授权时先完成本地转写。脚本不会把音频或本地词表文件交给润色服务。
+- **比较模型**。用 `--ab` 对比同一份录音的 Qwen 和 Whisper 输出。核对实际差异。没有人工校对的参考文字时，不报告字错率或断言哪个模型更准。
+
+## 执行
+
+在本技能目录运行。替换为实际路径，换目录前将用户提供的相对路径转成绝对路径。用户只要文字时可省略 `--out`。需要保存、批量处理或润色时，优先指定输出目录，保留原稿。
 
 ```bash
-# 单文件
-python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav
-
-# 转写 + 润色（输出成文）
-python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.m4a --refine
-
-# 用项目词表替代默认手写词表（UTF-8，每行一词），不改写原词表
-python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav --hotwords-file 项目词表.txt
-
-# 指定词表/上下文
-python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav \
-  --hotwords "张三,产品名,项目名" --context "项目排期讨论"
-
-# 整目录批量，并写成 md
-python3 ~/.claude/skills/voice-to-text/scripts/to_text.py --dir ./recordings --refine --out ./out
-
-# 多模型 A/B（qwen / whisper / firered）
-python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav --ab
+python3 scripts/to_text.py "录音.m4a" --out "文稿" --json
+python3 scripts/to_text.py --dir "录音目录" --hotwords-file "项目词表.txt" --out "文稿" --json
+python3 scripts/to_text.py "录音.wav" --refine --alt-file "参考稿.txt" --out "文稿" --json
+python3 scripts/to_text.py "录音.wav" --ab --out "对比报告"
 ```
 
-单文件默认输出纯文本。`--json` 返回一个数组，含 file、text、refined、model、seconds。m4a/mp3/aac 会自动转成 16k 单声道 wav；`.silk` 请走微信入口的 `silk2wav`。
+- 手写词表为 UTF-8，每行一词。`--hotwords-file` 仅用于本地识别。单独指定的 `--hotwords` 和 `--context` 在润色时也会传给 Claude。
+- 批量核对参考稿时，`--alt-file` 指向按录音同名存放 .txt 或 .md 的目录。不同来源的同名录音需要分别指定参考稿。遇到矛盾先核对原稿，无法确定的专名标待核对。
+- 普通转写支持 WAV、M4A、MP3、AAC、FLAC、OGG、MP4 和 MOV。SILK 需先解码。默认不做说话人分离。
 
-## 什么时候用哪个模式
+## 核对交付
 
-- **只要文字**：默认模式。适合记笔记、转字幕、要原文。
-- **要能直接发出去**：加 `--refine`。会去掉口头禅、改口只留最后一次、执行「另起一段/列表」等口述命令，并按词表纠正同音字。
-- **有两份转写**：加 `--alt-file 微信转写.txt`（或 `--alt "文本"`），先交叉核对再整理，冲突时按词表选一个。
-- **想知道哪个模型好**：`--ab`，报告写到 `~/.claude/tools/asr/out/`。
+检查退出码和每份结果的 `status`。有失败时仍要交付其他成功项。文件名可能自动编号，使用实际的 `raw_path` 和 `refined_path`。路径为空时不要声称已保存。
 
-## 模型选择
-
-| 模型 | 何时用 |
+| 状态 | 需要告知用户的结果 |
 | --- | --- |
-| `qwen`（默认） | 中文、有标点、要人名数字准确；长音频单次可到 20 分钟 |
-| `whisper` | 只要速度、或英文素材；中文无标点，同音字错多 |
-| `firered` | 追求极限准确率且能接受无标点（需另配 FireRedPunc）；通常不用 |
+| `ok` | 返回文字或文件位置。对成稿抽查数字、时间和专名。 |
+| `refine_failed` | 转写完成，润色失败。交付原稿和失败原因，可用原稿重试。 |
+| `transcription_failed` | 指出哪份录音未完成及原因。 |
+| `save_failed` | 明确哪些文件未保存，保留仍可用的文字。 |
 
-## 关键规则
-
-- **不编造**：润色只改表达，不添加原文没有的事实、数字、观点。
-- **专有名词优先**：人名/产品名按 `~/.claude/tools/asr/hotwords.txt` 和自动词表校正；两份转写冲突时只选一个，禁止用「/」并列。
-- **数字与时间保持原样**：不要擅自换算（「三万五」不要改成「3.5 万」，除非用户要求）。
-- **长音频**：Qwen 17 分钟约 45 秒；超过 20 分钟会分块，结果按块拼接。
-- **子会话隔离**：调用 `claude -p` 润色前必须清掉所有 `CLAUDE*` 环境变量，否则会继承父会话上下文，出现串台。
-- **隐私**：音频只在本地处理；除非用户要求，不长期保留。
-
-## 迭代升级
-
-这个 skill 刻意做薄，升级点在底层工具，改完不用动 SKILL.md：
-
-- **换/加模型**：把权重放到 `~/.claude/tools/asr/models/`，更新 `asr.py` 的 `MODEL_PATHS`。
-- **改词表**：手动词表 `tools/asr/hotwords.txt`；自动词表由 `build_hotwords.py` 每天 04:17 重建。
-- **改润色规则**：编辑知识库 `01-notes/口述成文工作流.md`，微信入口和本 skill 共用同一份规则。
-- **回归测试**：把样本放进 `tools/asr/samples/user/`，跑 `to_text.py <file> --ab`，把结论写进 `references/benchmarks.md`。
-- **评估触发**：`evals/evals.json` 里是 3 条真实提示，改完 description 或流程后重跑。
-
-## 参考文件
-
-- `references/models.md` — 模型体积、速度、许可、Mac 调用方式
-- `references/pipeline.md` — 双稿合并、润色、会话隔离、与微信入口的关系
-- `references/benchmarks.md` — 2026-12-05 真实音频结果与复跑方法
+对比模式单独生成 Markdown 和 JSON 报告。核对每个模型是否成功，缺模型时只描述实际得到的结果。重试和配置见 [处理说明](references/pipeline.md)，安装与示例见 [README](README.md)。

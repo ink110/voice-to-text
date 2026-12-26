@@ -4,7 +4,7 @@
 
 用法：
   python ab_test.py --dir samples --models qwen,whisper
-  python ab_test.py a.wav b.wav --models qwen,whisper,fire --ref-dir samples/ref
+  python ab_test.py a.wav b.wav --models qwen,whisper,firered --ref-dir samples/ref
   python ab_test.py --dir samples --models qwen --hotwords "张三,产品名"
 """
 
@@ -16,7 +16,7 @@ import sys
 import time
 from datetime import datetime
 
-from asr import load_model, transcribe, MODEL_PATHS, REPO_IDS
+from asr import load_model, transcribe
 
 PUNCT = re.compile(r"[\s，。！？、；：“”‘’（）()《》〈〉【】\[\]{}<>,.!?;:'\"`~·…—\-_/\\|@#$%^&*+=]+")
 
@@ -79,6 +79,8 @@ def main():
         raise SystemExit("没有音频。用 --dir 或直接传文件。")
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
+    if not models or not all(m in ("qwen", "whisper", "firered") for m in models):
+        ap.error("请选择 qwen、whisper 或 firered")
     hotwords = []
     for path in (args.hotwords_file, os.path.join(os.path.dirname(os.path.abspath(__file__)), "hotwords.auto.txt")):
         if path and os.path.exists(path):
@@ -91,7 +93,6 @@ def main():
         print("加载模型 %s ..." % m, file=sys.stderr)
         try:
             loaded[m] = load_model(m)
-            loaded[m + "__ok"] = True
         except Exception as e:
             print("  失败：%s" % e, file=sys.stderr)
             loaded[m] = None
@@ -114,38 +115,40 @@ def main():
                     pass
         for m in models:
             model = loaded.get(m)
-            if model is None:
-                continue
             print("转写 %s · %s" % (os.path.basename(audio), m), file=sys.stderr)
             t0 = time.time()
             try:
+                if model is None:
+                    raise RuntimeError("模型加载失败，请检查本地模型")
                 out = transcribe(model, m, audio, args.language, hotwords, args.context)
                 if isinstance(out, list):
                     out = out[0]
                 text = (getattr(out, "text", "") or "").strip()
-                err = None
+                err = None if text else "没有识别到可用文字"
             except Exception as e:
-                text, err = "", str(e)
+                text, err = "", str(e) or type(e).__name__
             sec = time.time() - t0
             rows.append({
                 "audio": audio,
                 "model": m,
                 "seconds": round(sec, 2),
                 "chars": len(norm(text)),
-                "cer": cer(ref, text) if ref else None,
+                "cer": cer(ref, text) if ref and not err else None,
                 "text": text,
                 "error": err,
             })
 
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     os.makedirs(args.out_dir, exist_ok=True)
     json_path = os.path.join(args.out_dir, "ab-%s.json" % stamp)
     md_path = os.path.join(args.out_dir, "ab-%s.md" % stamp)
-    with open(json_path, "w", encoding="utf-8") as f:
+    with open(json_path, "x", encoding="utf-8") as f:
         json.dump({"files": files, "models": models, "rows": rows},
                   f, ensure_ascii=False, indent=2)
 
-    lines = ["# ASR A/B · %s" % stamp, "",
+    failed = sum(bool(r["error"]) for r in rows)
+    summary = f"共 {len(rows)} 项，完成 {len(rows) - failed} 项，失败 {failed} 项。"
+    lines = ["# ASR A/B · %s" % stamp, "", summary, "",
              "| 音频 | 模型 | 耗时(s) | 字数 | CER |",
              "| --- | --- | ---: | ---: | ---: |"]
     for r in rows:
@@ -157,15 +160,20 @@ def main():
         lines += ["## %s · %s" % (os.path.basename(r["audio"]), r["model"]), ""]
         lines.append(r["text"] if r["text"] else "（失败：%s）" % r["error"])
         lines.append("")
-    with open(md_path, "w", encoding="utf-8") as f:
+    with open(md_path, "x", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
+    print(summary)
     print("\n结果：%s\n      %s" % (md_path, json_path))
     for r in rows:
+        if r["error"]:
+            print(f"{os.path.basename(r['audio'])} · {r['model']} 失败，{r['error']}")
+            continue
         c = "-" if r["cer"] is None else "%.2f%%" % (r["cer"] * 100)
         print("%-24s %-8s %6.2fs  CER %s" % (
             os.path.basename(r["audio"]), r["model"], r["seconds"], c))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

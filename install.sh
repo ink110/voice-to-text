@@ -35,5 +35,5 @@ ln -sfn "$REPO" "$HOME/.claude/skills-visible/voice-to-text"
 echo
 echo "安装完成。下一步："
 echo "  1. ./scripts/download_models.sh"
-echo "  2. 可选：cp config.example.json ~/.config/voice-to-text/config.json 并填写 vault"
-echo "  3. 试跑：python3 scripts/to_text.py 音频.wav --refine"
+echo "  2. 可选：在 ~/.config/voice-to-text/config.json 中指定 rules 和 claude"
+echo "  3. 试跑：python3 scripts/to_text.py 音频.wav --out ./out"
