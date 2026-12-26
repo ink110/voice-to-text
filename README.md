@@ -5,9 +5,20 @@
   </picture>
 </a>
 
-**[▶ 试听 5 秒](https://ink110.github.io/ink110/#voice-to-text)** · [安装到 Mac](#安装) · [用法](#使用) · [EN](#english)
+<p align="center">
+  <strong><a href="https://ink110.github.io/ink110/#voice-to-text">▶ 试听 5 秒</a></strong>　·　
+  <a href="#安装">安装到 Mac</a>　·　
+  <a href="#使用">用法</a>　·　
+  <a href="#english">EN</a>
+</p>
 
-**核对数字时看原稿，发给同事时用整理稿。** Voice to Text 是一个 Claude Code Skill，也可以单独在终端运行。装好模型后，断网也能在 Mac 上把录音转成文字。
+# Voice to Text
+
+**在 Apple Silicon Mac 上离线把录音转成文字，原稿和整理稿分开保存。**
+
+解决敏感访谈/评审不敢传云端、AI 润色误改关键数字或原话后无处核对的痛点：默认纯本机转写（Qwen3-ASR / Whisper），支持词表与双模型 A/B 对比；可选 Claude 整理时也不覆盖原稿。
+
+`Apple Silicon Mac` · `纯本地离线转写` · `支持 M4A/WAV/MP3/MP4/MOV` · `Claude Code Skill / CLI`
 
 ## 评审完，下一步改什么？
 
