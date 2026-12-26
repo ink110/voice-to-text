@@ -17,6 +17,9 @@ python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav
 # 转写 + 润色（输出成文）
 python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.m4a --refine
 
+# 用项目词表替代默认手写词表（UTF-8，每行一词），不改写原词表
+python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav --hotwords-file 项目词表.txt
+
 # 指定词表/上下文
 python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav \
   --hotwords "张三,产品名,项目名" --context "项目排期讨论"
@@ -28,7 +31,7 @@ python3 ~/.claude/skills/voice-to-text/scripts/to_text.py --dir ./recordings --r
 python3 ~/.claude/skills/voice-to-text/scripts/to_text.py 音频.wav --ab
 ```
 
-单文件默认输出纯文本；`--json` 返回 `{text, model, seconds}`。m4a/mp3/aac 会自动转成 16k 单声道 wav；`.silk` 请走微信入口的 `silk2wav`。
+单文件默认输出纯文本。`--json` 返回一个数组，含 file、text、refined、model、seconds。m4a/mp3/aac 会自动转成 16k 单声道 wav；`.silk` 请走微信入口的 `silk2wav`。
 
 ## 什么时候用哪个模式
 

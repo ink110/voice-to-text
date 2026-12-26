@@ -1,16 +1,27 @@
-# voice-to-text
+[![Voice to Text · 本地语音转写](.github/cover.png)](https://ink110.github.io/ink110/#voice-to-text)
 
-本地语音转文字 skill：音频 → 带标点的文字 →（可选）按口述规则整理成可直接使用的成文。
+**[对照两份转写 ↗](https://ink110.github.io/ink110/#voice-to-text)**　·　[安装](#安装)　·　[用法](#使用)　·　[Ink 的全部作品](https://ink110.github.io/ink110/)
 
-- **默认引擎**：Qwen3-ASR-1.7B（MLX，Apache-2.0），中文准确、自带标点、支持词表和上下文
-- **兜底**：Whisper large-v3-turbo；**可选对照**：FireRedASR2-AED
-- **输入**：wav / m4a / mp3 / aac / flac / ogg（自动转 16k 单声道）
-- **输出**：纯文本、成文、JSON；支持批量与多模型 A/B
-- **隐私**：音频只在本机处理，不上传
+# Voice to Text
+
+在 Apple Silicon Mac 上把录音转成文字。给每个项目指定一份专名词表，也可以让 Qwen 和 Whisper 听同一段录音，再对照结果。
+
+*Transcribe audio locally on Apple Silicon and compare two models with the same project vocabulary.*
+
+## 一段语音，两份结果
+
+下表来自同一段合成测试音频，词表含 `Obsidian`。两次都保留了专名，断句不同。此例只演示如何比较输出。
+
+| 模型 | 转写原文 |
+| --- | --- |
+| Qwen3-ASR | 今天讨论的是设计评审。先把笔记导入Obsidian。 |
+| Whisper | 今天讨论的是设计评审,先把笔记导入Obsidian。 |
+
+**隐私边界**　语音识别在本机进行。可选的 `--refine` 会将文字、上下文和整理规则交给本机配置的 Claude CLI，可能调用远程服务。只需要本地转写时省略该选项。
 
 ## 安装
 
-要求：macOS Apple Silicon、Python 3.12、ffmpeg、Claude Code（润色功能需要 `claude` CLI）。
+要求：macOS Apple Silicon、Python 3.12、ffmpeg。可选润色需要 `claude` CLI。
 
 ```bash
 git clone https://github.com/ink110/voice-to-text.git
@@ -50,6 +61,14 @@ cp config.example.json ~/.config/voice-to-text/config.json
 没有配置也能用，只是润色会使用内置的简化规则。
 
 ## 使用
+
+把本项目的人名、产品名写在 UTF-8 词表里，每行一词。`--hotwords-file` 只在本次识别中替代默认手写词表，仍可叠加自动词表和 `--hotwords`。模型对词表的支持程度不同。A/B 模式也会接收语言、上下文和结果目录参数。
+
+```bash
+python3 scripts/to_text.py 音频.wav --ab --hotwords-file engine/hotwords.example.txt --out ./out
+```
+
+在 `out/` 下查看同一轮对比的 Markdown 和 JSON 报告。
 
 ```bash
 # 纯转写

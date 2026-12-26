@@ -49,6 +49,8 @@ def to_wav(path, tmpdir):
 def transcribe(wav, args):
     cmd = [ASR_PY, ASR_CLI, wav, "--model", args.model,
            "--language", args.language, "--json"]
+    if args.hotwords_file:
+        cmd += ["--hotwords-file", args.hotwords_file]
     if args.hotwords:
         cmd += ["--hotwords", args.hotwords]
     if args.context:
@@ -81,6 +83,7 @@ def main():
     ap.add_argument("--model", default="qwen", choices=["qwen", "whisper", "firered"])
     ap.add_argument("--language", default="zh")
     ap.add_argument("--hotwords", default="")
+    ap.add_argument("--hotwords-file", help="本次使用的 UTF-8 词表，替代默认手写词表，每行一词")
     ap.add_argument("--context", default="")
     ap.add_argument("--refine", action="store_true", help="按口述成文规则润色")
     ap.add_argument("--alt", default="", help="第二份转写文本")
@@ -90,13 +93,28 @@ def main():
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
+    if args.hotwords_file:
+        args.hotwords_file = os.path.expanduser(args.hotwords_file)
+        if not os.path.isfile(args.hotwords_file):
+            ap.error("找不到词表：" + args.hotwords_file)
+        try:
+            with open(args.hotwords_file, encoding="utf-8") as src:
+                src.read()
+        except (UnicodeError, OSError):
+            ap.error("无法读取词表，请确认文件权限和 UTF-8 编码")
     files = collect(args)
     if not files:
         raise SystemExit("没有音频：用 --dir 或直接传文件。")
 
     if args.ab:
-        cmd = [ASR_PY, AB_CLI] + files + ["--models", "qwen,whisper"]
+        cmd = [ASR_PY, AB_CLI] + files + ["--models", "qwen,whisper", "--language", args.language]
+        for flag, value in [("--hotwords", args.hotwords), ("--hotwords-file", args.hotwords_file),
+                            ("--context", args.context), ("--out-dir", args.out)]:
+            if value:
+                cmd += [flag, value]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+        if proc.returncode:
+            raise SystemExit(proc.stderr[-1000:] or "模型对比失败")
         print(proc.stdout.strip() or proc.stderr[-1000:])
         return
 
